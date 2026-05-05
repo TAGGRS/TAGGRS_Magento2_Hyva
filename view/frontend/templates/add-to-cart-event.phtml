@@ -14,10 +14,11 @@ window.fetch = async (...args) => {
 
     const response = await originalFetch(resource, config);
 
-    // perform different actions based on characteristics of the fetch() request
     try {
-        if (response.url.includes('checkout/sidebar/removeItem/')) {
-            // remove from minicart
+        if (
+            response.url.includes('checkout/sidebar/removeItem/')
+            || response.url.includes('checkout/cart/add/')
+        ) {
             fetch(getDataLayerUrl)
                 .then(response => {
                     if (! response.ok) {
@@ -62,20 +63,49 @@ window.fetch = async (...args) => {
 
 // fetch data layer stored in session, on page load
 (function (  ) {
-    fetch(getDataLayerUrl)
-    .then(response => {
-        if (! response.ok)  {
-            console.warn('GET request failed')
+    function taggrsGetCookie(name) {
+        const m = document.cookie.match(
+            new RegExp('(?:^|; )' + name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&') + '=([^;]*)')
+        );
+        return m ? decodeURIComponent(m[1]) : null;
+    }
+
+    window.__taggrsSessionDlFetchDone = window.__taggrsSessionDlFetchDone || false;
+
+    function taggrsPullSessionDataLayerOnce() {
+        if (window.__taggrsSessionDlFetchDone) return;
+        window.__taggrsSessionDlFetchDone = true;
+        taggrsPullSessionDataLayer();
+    }
+
+    function taggrsPullSessionDataLayer() {
+        fetch(getDataLayerUrl, { credentials: 'same-origin' })
+            .then(response => {
+                if (!response.ok) {
+                    console.warn('GET request failed');
+                    return null;
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data !== null) {
+                    taggrsPush(data, false);
+                }
+            })
+            .catch(error => console.warn(error));
+    }
+
+    // Gate: alleen fetchen als er echt pending data is
+    document.addEventListener('DOMContentLoaded', () => {
+        if (taggrsGetCookie('taggrs_dl_pending') !== '1') {
+            return;
         }
-        return response.json()
-    })
-    .then(data => {
-        if (data !== null) {
-            taggrsPush(data, false);
+
+        if ('requestIdleCallback' in window) {
+            requestIdleCallback(() => taggrsPullSessionDataLayerOnce(), { timeout: 2000 });
+        } else {
+            setTimeout(() => taggrsPullSessionDataLayerOnce(), 0);
         }
-    })
-    .catch(error => {
-        console.warn(error);
     });
 })();
 

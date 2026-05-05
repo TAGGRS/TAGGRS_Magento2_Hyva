@@ -13,6 +13,8 @@ use Magento\Store\Model\StoreManagerInterface;
 use Taggrs\DataLayer\DataLayer;
 use Taggrs\DataLayer\Helper\QuoteDataHelper;
 use Taggrs\DataLayer\Helper\UserDataHelper;
+use Magento\Framework\Stdlib\CookieManagerInterface;
+use Magento\Framework\Stdlib\Cookie\CookieMetadataFactory;
 
 class AddToCart extends DataLayer implements ObserverInterface
 {
@@ -25,6 +27,10 @@ class AddToCart extends DataLayer implements ObserverInterface
     private ProductRepositoryInterface $productRepository;
 
     private StoreManagerInterface $storeManager;
+
+    private CookieManagerInterface $cookieManager;
+
+    private CookieMetadataFactory $cookieMetadataFactory;
 
     /**
      * @param CheckoutSession $checkoutSession
@@ -40,21 +46,35 @@ class AddToCart extends DataLayer implements ObserverInterface
         ProductRepositoryInterface $productRepository,
         StoreManagerInterface $storeManager,
         UserDataHelper $userDataHelper,
-        CustomerSession $customerSession
-    )
-    {
+        CustomerSession $customerSession,
+        CookieManagerInterface $cookieManager,
+        CookieMetadataFactory $cookieMetadataFactory
+    ) {
         $this->checkoutSession   = $checkoutSession;
         $this->quoteDataHelper   = $quoteDataHelper;
         $this->productRepository = $productRepository;
         $this->storeManager      = $storeManager;
         $this->customerSession   = $customerSession;
 
-        parent::__construct($userDataHelper);
+        $this->cookieManager         = $cookieManager;
+        $this->cookieMetadataFactory = $cookieMetadataFactory;
+
+        parent::__construct( $userDataHelper );
     }
 
     public function execute( Observer $observer )
     {
-        $this->customerSession->setDataLayer($this->getDataLayer());
+        $this->customerSession->setDataLayer( $this->getDataLayer() );
+
+        // Flag: er staat session-datalayer klaar om op de volgende pageview te consumeren
+        $meta = $this->cookieMetadataFactory
+            ->createPublicCookieMetadata()
+            ->setPath( '/' )
+            ->setDuration( 300 )     // 5 min
+            ->setSameSite( 'Lax' )
+        ;
+
+        $this->cookieManager->setPublicCookie( 'taggrs_dl_pending', '1', $meta );
 
     }
 
@@ -67,50 +87,50 @@ class AddToCart extends DataLayer implements ObserverInterface
     {
         try {
             $quote = $this->checkoutSession->getQuote();
-        } catch (NoSuchEntityException|LocalizedException $e) {
+        } catch ( NoSuchEntityException|LocalizedException $e ) {
             return [];
         }
 
-        $max = 0;
+        $max      = 0;
         $lastItem = null;
 
-        foreach ($quote->getAllVisibleItems() as $quoteItem) {
-            if ($quoteItem->getId() > $max) {
-                $max = $quoteItem->getId();
+        foreach ( $quote->getAllVisibleItems() as $quoteItem ) {
+            if ( $quoteItem->getId() > $max ) {
+                $max      = $quoteItem->getId();
                 $lastItem = $quoteItem;
             }
         }
 
-        if ($lastItem === null) {
+        if ( $lastItem === null ) {
             return [];
         }
 
-        if ($lastItem->getProduct()->getTypeId() === 'configurable') {
-            $configProduct = $this->productRepository->getById($lastItem->getProduct()->getId());
-            $item['item_id'] = $configProduct->getSku();
+        if ( $lastItem->getProduct()->getTypeId() === 'configurable' ) {
+            $configProduct        = $this->productRepository->getById( $lastItem->getProduct()->getId() );
+            $item['item_id']      = $configProduct->getSku();
             $item['item_variant'] = $lastItem->getSku();
         } else {
             $item['item_id'] = $lastItem->getSku();
         }
 
         $item['item_name'] = $lastItem->getName();
-        $item['price'] = (float)$lastItem->getPriceInclTax();
-        $item['quantity'] = $lastItem->getQty();
+        $item['price']     = (float) $lastItem->getPriceInclTax();
+        $item['quantity']  = $lastItem->getQty();
 
-        if ($lastItem->getDiscountAmount() > 0) {
+        if ( $lastItem->getDiscountAmount() > 0 ) {
             $item['discount'] = $lastItem->getDiscountAmount();
         }
 
-        if ($lastItem->getQuote()->getCouponCode()) {
+        if ( $lastItem->getQuote()->getCouponCode() ) {
             $item['coupon'] = $lastItem->getQuote()->getCouponCode();
         }
 
-        $item = array_merge($item, $this->quoteDataHelper->getCategoryNamesByProduct($lastItem->getProduct()));
+        $item = array_merge( $item, $this->quoteDataHelper->getCategoryNamesByProduct( $lastItem->getProduct() ) );
 
         return [
-            'value' => (float)$this->checkoutSession->getQuote()->getGrandTotal(),
-            'currency' => $this->storeManager->getStore()->getCurrentCurrency()->getCode(),
-            'items' => [$item],
+            'value'     => (float) $this->checkoutSession->getQuote()->getGrandTotal(),
+            'currency'  => $this->storeManager->getStore()->getCurrentCurrency()->getCode(),
+            'items'     => [ $item ],
             'user_data' => $this->getUserData(),
         ];
     }
