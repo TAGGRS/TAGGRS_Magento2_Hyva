@@ -49,7 +49,7 @@ class SidebarRemoveFromCart implements DataLayerInterface
         $quoteItemId = $request->getParam('item_id');
 
         if ($quoteItemId !== null) {
-            foreach ($this->checkoutSession->getQuote()->getItems() as $quoteItem) {
+            foreach ($this->checkoutSession->getQuote()->getItems() ?? [] as $quoteItem) {
                 if ($quoteItemId == $quoteItem->getItemId()) {
                     $this->removedItem = $quoteItem;
                     break;
