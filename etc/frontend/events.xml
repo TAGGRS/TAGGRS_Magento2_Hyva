@@ -1,6 +1,3 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
-    <event name="checkout_cart_add_product_complete">
-        <observer name="taggrs_hyva_add_to_cart_event" instance="Hyva\TaggrsDataLayer\Observer\AddToCart" />
-    </event>
 </config>
