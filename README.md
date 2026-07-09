@@ -12,7 +12,7 @@ composer require taggrs/magento2-hyva-data-layer
 ```
 Enable module and perform database upgrade.
 ```bash
-bin/magento setup:upgrage
+bin/magento setup:upgrade
 ```
 Perform dependency-injection compilation.
 ```bash
