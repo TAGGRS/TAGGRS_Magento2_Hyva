@@ -11,7 +11,7 @@
     "require": {
         "magento/framework": "*",
         "hyva-themes/magento2-compat-module-fallback": "*",
-        "taggrs/magento2-data-layer": "*"
+        "taggrs/magento2-data-layer": "^1.1"
     },
     "autoload": {
         "files": [
